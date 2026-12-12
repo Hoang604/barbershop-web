@@ -21,3 +21,9 @@ coverage/
 
 # OS
 .DS_Store
+
+# Local agent plugins / tokens
+.agents/
+exams/
+*.md
+!README.md

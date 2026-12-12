@@ -22,9 +22,9 @@ Website quản lý và đặt lịch cho tiệm cắt tóc (Node.js, Express, Re
    - **1 cơ sở duy nhất (Single shop)**: toàn bộ giờ mở cửa, ngày nghỉ, danh mục gói, danh sách thợ và lịch hẹn thuộc về một tiệm duy nhất, không có bước chọn chi nhánh.
 4. **Định danh khách hàng & Quyền truy cập đặt lịch**
    - **Hỗ trợ cả Guest và tùy chọn tài khoản (Customer Account)**:
-     - Khách không đăng nhập (**Guest**) có thể đặt lịch nhanh bằng thông tin liên hệ (tên, SĐT).
-     - Khách có thể đăng ký/đăng nhập tài khoản để lưu và quản lý lịch sử đặt lịch.
-     - Hỗ trợ liên kết lịch hẹn đã đặt dưới dạng Guest vào tài khoản khách hàng thông qua số điện thoại và mã đặt lịch/xác nhận.
+     - Khách không đăng nhập (**Guest**) có thể đặt lịch nhanh bằng thông tin liên hệ (tên, SĐT); trình duyệt tự động lưu thông tin tra cứu lịch vừa đặt (qua `localStorage`) để khách quay lại trên cùng trình duyệt vẫn xem/hủy/đổi được mà không cần nhớ mã.
+     - Khách có thể đăng ký/đăng nhập tài khoản để lưu và quản lý lịch sử đặt lịch xuyên thiết bị.
+     - Hỗ trợ liên kết lịch hẹn đã đặt dưới dạng Guest vào tài khoản khách hàng (tự động gợi ý từ các lịch đã lưu trên trình duyệt hiện tại hoặc nhập thủ công số điện thoại và mã đặt lịch/xác nhận).
 5. **Mô hình thanh toán**
    - **Chỉ thanh toán tại quán (Pay at shop)**: website hiển thị giá từng gói và ước tính chi phí của lịch hẹn; không có luồng thanh toán online, giữ cọc, lỗi giao dịch hay hoàn tiền.
 6. **Cơ chế đăng ký giờ làm của thợ**
@@ -37,7 +37,7 @@ Website quản lý và đặt lịch cho tiệm cắt tóc (Node.js, Express, Re
    - Tại bước chọn khung giờ (theo gói, thợ và ngày đã chọn), giao diện phải **hiển thị rõ cả các khung giờ rảnh ("trống") lẫn các khung giờ bận/không khả dụng ("bận")** để người dùng nhìn thấy toàn cảnh lịch trình của thợ.
    - Hệ thống **chỉ cho phép chọn các khung giờ trống**; mọi khung giờ bận/ngoài ca/quá giờ hiện tại đều ở trạng thái không thể chọn.
 10. **Kênh thông báo**
-    - **Chỉ trên Web (Web UI + mã đặt lịch)**: xác nhận và mã đặt lịch hiển thị trực tiếp trên màn hình sau khi đặt; khách đã đăng nhập, thợ và Admin xem cập nhật trạng thái trực tiếp trên web, không gửi Email, SMS hay Zalo.
+    - **Chỉ trên Web (Web UI + mã đặt lịch lưu trên trình duyệt)**: xác nhận và mã đặt lịch hiển thị trực tiếp trên màn hình sau khi đặt đồng thời tự động lưu vào `localStorage` của trình duyệt hiện tại; khách đã đăng nhập, thợ và Admin xem cập nhật trạng thái trực tiếp trên web, không gửi Email, SMS hay Zalo.
 11. **Chính sách hủy và đổi lịch của khách hàng**
     - Khách hàng được **tự hủy hoặc đổi lịch trước thời hạn tối thiểu do Admin cấu hình** (ví dụ: trước X giờ so với giờ hẹn); thao tác hợp lệ sẽ giải phóng slot cũ ngay lập tức.
     - Quá thời hạn tối thiểu này, hệ thống **chặn tự hủy/đổi trên web** và yêu cầu khách liên hệ trực tiếp với quán/Admin.
@@ -60,7 +60,9 @@ Website quản lý và đặt lịch cho tiệm cắt tóc (Node.js, Express, Re
 1. **Cấp phát tài khoản đặc quyền (Account Provisioning)**
    - Chỉ Admin mới có quyền tạo, kích hoạt, vô hiệu hóa tài khoản Thợ hoặc cấp quyền Admin; luồng đăng ký công khai chỉ tạo tài khoản Khách hàng.
 2. **Xác thực tra cứu/hủy/đổi và liên kết lịch của Guest**
-   - Vì không có kênh Email/SMS/Zalo để gửi OTP, mọi thao tác của Guest gồm tra cứu chi tiết lịch, hủy/đổi lịch trước hạn và liên kết lịch Guest vào tài khoản khách hàng đều yêu cầu khớp **cả Mã đặt lịch duy nhất lẫn Số điện thoại** đã dùng khi đặt (không cho phép xem hoặc sửa lịch chỉ bằng số điện thoại). Khách làm mất mã đặt lịch phải liên hệ Admin.
+   - Vì không có kênh Email/SMS/Zalo để gửi OTP, ở phía hệ thống mọi thao tác của Guest gồm tra cứu chi tiết lịch, hủy/đổi lịch trước hạn và liên kết lịch Guest vào tài khoản khách hàng đều bắt buộc khớp **cả Mã đặt lịch duy nhất lẫn Số điện thoại** đã dùng khi đặt (không cho phép xem hoặc sửa lịch chỉ bằng số điện thoại).
+   - Để tránh việc khách phải tự ghi nhớ mã, sau khi đặt lịch thành công trình duyệt tự động lưu cặp thông tin tra cứu (`mã đặt lịch`, `SĐT`) vào `localStorage` để tự động hiển thị và cho phép thao tác lại khi khách quay lại trên cùng trình duyệt/thiết bị.
+   - Khi đổi thiết bị/trình duyệt hoặc đã xóa dữ liệu trình duyệt, khách nhập thủ công **Mã đặt lịch + SĐT** để tra cứu/thao tác; nếu làm mất mã đặt lịch thì liên hệ Admin.
 3. **Bất biến tính khung giờ trống ("Trống" vs "Bận")**
    - Với bộ `(gói dịch vụ, thợ, ngày)`, một mốc giờ bắt đầu `t` trên lưới hiển thị của quán chỉ được đánh dấu **trống (cho phép chọn)** khi và chỉ khi thỏa mãn đồng thời:
      1. Ngày đó quán mở cửa (không nằm trong danh sách ngày nghỉ/đóng cửa).
