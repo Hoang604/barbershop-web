@@ -1,61 +1,60 @@
-import dotenv from 'dotenv';
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 
-dotenv.config({
-  path: '../.env'
-})
+const envPath = fileURLToPath(new URL("../../.env", import.meta.url));
+dotenv.config({ path: envPath });
 
-type Config = {
-  clientOrigin: string,
-  port: number,
+export type Config = {
+  clientOrigin: string;
+  port: number;
+  isProduction: boolean;
+  sessionTtlHours: number;
   mysql: {
-    host: string,
-    port: number,
-    database: string,
-    user: string,
-    password: string,
-    rootPassword: string
+    host: string;
+    port: number;
+    database: string;
+    user: string;
+    password: string;
+  };
+};
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.trim() === "") {
+    throw new Error(`Missing required environment variable: ${name}`);
   }
+  return value.trim();
 }
 
-const clientOrigin = process.env["CLIENT_ORIGIN"]
-const port = process.env["PORT"]
-const mysqlHost = process.env["MYSQL_HOST"]
-const mysqlPort = process.env["MYSQL_PORT"]
-const mysqlDatabse = process.env["MYSQL_DATABASE"]
-const mysqlUser = process.env["MYSQL_USER"]
-const mysqlPassword = process.env["MYSQL_PASSWORD"]
-const mysqlRootPassword = process.env["MYSQL_ROOT_PASSWORD"]
-
-if (clientOrigin === undefined || clientOrigin === ''
-  || port === undefined || port === ''
-  || mysqlHost === undefined || mysqlHost === ''
-  || mysqlPort === undefined || mysqlPort === ''
-  || mysqlDatabse === undefined || mysqlDatabse === ''
-  || mysqlUser === undefined || mysqlUser === ''
-  || mysqlPassword === undefined || mysqlPassword === ''
-  || mysqlRootPassword === undefined || mysqlRootPassword === '') {
-  throw new Error('missing environment variable');
+function parsePort(name: string, raw: string): number {
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new Error(`${name} must be an integer from 1 to 65535`);
+  }
+  return parsed;
 }
 
-const portNumber = Number(port);
-if (!Number.isInteger((portNumber)) || portNumber < 1 || portNumber > 65535) {
-  throw new Error('PORT must be integer from 1 to 65535');
-}
-
-const mysqlPortNumber = Number(mysqlPort);
-if (!Number.isInteger((mysqlPortNumber)) || mysqlPortNumber < 1 || mysqlPortNumber > 65535) {
-  throw new Error('PORT must be integer from 1 to 65535');
+function parseSessionTtlHours(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === "") {
+    return 168;
+  }
+  const parsed = Number(raw.trim());
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 24 * 90) {
+    throw new Error("SESSION_TTL_HOURS must be an integer between 1 and 2160");
+  }
+  return parsed;
 }
 
 export const config: Config = {
-  clientOrigin: clientOrigin,
-  port: portNumber,
+  clientOrigin: requireEnv("CLIENT_ORIGIN"),
+  port: parsePort("PORT", requireEnv("PORT")),
+  isProduction: process.env["NODE_ENV"] === "production",
+  sessionTtlHours: parseSessionTtlHours(process.env["SESSION_TTL_HOURS"]),
   mysql: {
-    host: mysqlHost,
-    port: mysqlPortNumber,
-    database: mysqlDatabse,
-    user: mysqlUser,
-    password: mysqlPassword,
-    rootPassword: mysqlRootPassword
-  }
-}
+    host: requireEnv("MYSQL_HOST"),
+    port: parsePort("MYSQL_PORT", requireEnv("MYSQL_PORT")),
+    database: requireEnv("MYSQL_DATABASE"),
+    user: requireEnv("MYSQL_USER"),
+    password: requireEnv("MYSQL_PASSWORD"),
+  },
+};

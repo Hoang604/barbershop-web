@@ -49,6 +49,8 @@ async function runMigrations(): Promise<void> {
     password: config.mysql.password,
     database: config.mysql.database,
     multipleStatements: true,
+    // Local Docker MySQL 8.4 uses a self-signed TLS cert; encrypt transport for caching_sha2_password
+    ssl: { rejectUnauthorized: false },
   });
 
   let lockAcquired = false;

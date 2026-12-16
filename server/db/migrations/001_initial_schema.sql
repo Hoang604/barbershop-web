@@ -16,15 +16,15 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS services (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
-    short_description VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
+    -- NULL when the Admin omits an optional short description for this service
+    description VARCHAR(255) NULL,
     price BIGINT UNSIGNED NOT NULL,
     duration_minutes SMALLINT UNSIGNED NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
-    CONSTRAINT chk_services_duration_positive CHECK (duration_minutes > 0),
+    CONSTRAINT chk_services_duration_step CHECK (duration_minutes > 0 AND duration_minutes % 15 = 0),
     KEY idx_services_active (is_active)
 );
 
@@ -36,13 +36,11 @@ CREATE TABLE IF NOT EXISTS shop_config (
     cancel_cutoff_minutes INT UNSIGNED NOT NULL DEFAULT 120,
     min_advance_booking_minutes INT UNSIGNED NOT NULL DEFAULT 30,
     max_advance_booking_days SMALLINT UNSIGNED NOT NULL DEFAULT 30,
-    slot_step_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 30,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_shop_config_singleton CHECK (id = 1),
     CONSTRAINT chk_shop_config_hours CHECK (close_time > open_time),
-    CONSTRAINT chk_shop_config_max_days CHECK (max_advance_booking_days > 0),
-    CONSTRAINT chk_shop_config_slot_step CHECK (slot_step_minutes > 0)
+    CONSTRAINT chk_shop_config_max_days CHECK (max_advance_booking_days > 0)
 );
 
 CREATE TABLE IF NOT EXISTS shop_holidays (
@@ -51,21 +49,47 @@ CREATE TABLE IF NOT EXISTS shop_holidays (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS barber_shifts (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS barber_weekly_schedules (
     barber_id BIGINT UNSIGNED NOT NULL,
     barber_role ENUM('ADMIN', 'BARBER', 'CUSTOMER') NOT NULL DEFAULT 'BARBER',
-    start_time DATETIME NOT NULL,
-    end_time DATETIME NOT NULL,
+    day_of_week ENUM('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN') NOT NULL,
+    is_working BOOLEAN NOT NULL DEFAULT TRUE,
+    -- NULL when is_working = FALSE (barber's recurring weekly day off)
+    start_time TIME NULL,
+    -- NULL when is_working = FALSE (barber's recurring weekly day off)
+    end_time TIME NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
-    CONSTRAINT chk_barber_shifts_role CHECK (barber_role = 'BARBER'),
-    CONSTRAINT chk_barber_shifts_time_range CHECK (end_time > start_time),
-    CONSTRAINT fk_barber_shifts_barber
+    PRIMARY KEY (barber_id, day_of_week),
+    CONSTRAINT chk_barber_weekly_role CHECK (barber_role = 'BARBER'),
+    CONSTRAINT chk_barber_weekly_hours CHECK (
+        (is_working = FALSE AND start_time IS NULL AND end_time IS NULL)
+        OR (is_working = TRUE AND start_time IS NOT NULL AND end_time IS NOT NULL AND end_time > start_time)
+    ),
+    CONSTRAINT fk_barber_weekly_barber
+        FOREIGN KEY (barber_id, barber_role) REFERENCES users(id, role)
+        ON DELETE RESTRICT ON UPDATE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS barber_time_offs (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    barber_id BIGINT UNSIGNED NOT NULL,
+    barber_role ENUM('ADMIN', 'BARBER', 'CUSTOMER') NOT NULL DEFAULT 'BARBER',
+    is_full_day BOOLEAN NOT NULL DEFAULT TRUE,
+    start_time DATETIME NOT NULL,
+    end_time DATETIME NOT NULL,
+    -- NULL when the barber omits an optional note for this time-off entry
+    reason VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_barber_time_offs_role CHECK (barber_role = 'BARBER'),
+    CONSTRAINT chk_barber_time_offs_range CHECK (end_time > start_time),
+    CONSTRAINT fk_barber_time_offs_barber
         FOREIGN KEY (barber_id, barber_role) REFERENCES users(id, role)
         ON DELETE RESTRICT ON UPDATE RESTRICT,
-    KEY idx_barber_shifts_barber_time (barber_id, start_time, end_time)
+    KEY idx_barber_time_offs_barber_time (barber_id, start_time, end_time)
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -77,6 +101,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     customer_id BIGINT UNSIGNED NULL,
     customer_name VARCHAR(100) NOT NULL,
     customer_phone_number VARCHAR(15) NOT NULL,
+    -- NULL when the customer omits an optional note for the barber
+    note VARCHAR(255) NULL,
     service_id BIGINT UNSIGNED NOT NULL,
     service_name VARCHAR(100) NOT NULL,
     service_price BIGINT UNSIGNED NOT NULL,
