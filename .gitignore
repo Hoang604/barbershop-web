@@ -27,3 +27,4 @@ coverage/
 exams/
 *.md
 !README.md
+!docs/**/*.md
