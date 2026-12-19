@@ -28,3 +28,4 @@ exams/
 *.md
 !README.md
 !docs/**/*.md
+.pi
